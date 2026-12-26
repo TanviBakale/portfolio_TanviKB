@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 
 /* ================= EDIT HERE ================= */
 const SPEECH = [
-  "Hello! I'm Tanvi Bakale, a full stack developer from Wardha.",
-  "I build web apps with React and Node, add AI where it helps, and ship them online.",
-  "My smart solar monitoring system was a finalist at L and T TECHgium.",
-  "Thank you for visiting! Take a look around, and let's build something great together."
+  { text: "Hello! I'm Tanvi Bakale, a full stack developer from Wardha." },
+  { text: "I build web apps with React and Node, add AI where it helps, and ship them online." },
+  {
+    text: "My smart solar monitoring system was a finalist at L&T TECHgium.",
+    say: "My smart solar monitoring system was a finalist at L and T, Tech-jee-um."
+  },
+  { text: "Thank you for visiting! Take a look around, and let's build something great together." }
 ];
 
 const SKILLS = {
@@ -169,10 +172,13 @@ export default function App() {
       }, 700);
       return;
     }
-    setCaption(SPEECH[i]);
+    const item = SPEECH[i];
+    const displayText = typeof item === 'string' ? item : item.text;
+    const spokenText = typeof item === 'string' ? item : (item.say || item.text);
+    setCaption(displayText);
     const voice = voiceRef.current || pickVoice();
     if (voice) voiceRef.current = voice;
-    const u = new SpeechSynthesisUtterance(SPEECH[i]);
+    const u = new SpeechSynthesisUtterance(spokenText);
     if (voice) {
       u.voice = voice;
       u.lang = voice.lang;
@@ -211,7 +217,8 @@ export default function App() {
       const tick = () => {
         if (my !== tokenRef.current) return;
         if (i >= SPEECH.length) return endIntro();
-        setCaption(SPEECH[i++]);
+        const item = SPEECH[i++];
+        setCaption(typeof item === 'string' ? item : item.text);
         setTalking(true);
         timeoutRef.current = setTimeout(() => {
           setTalking(false);
