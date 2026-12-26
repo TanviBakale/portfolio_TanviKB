@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 
 /* ================= EDIT HERE ================= */
 const SPEECH = [
-  "Hi, I'm Tanvi Bakale, a full stack developer from Wardha.",
+  "Hello! I'm Tanvi Bakale, a full stack developer from Wardha.",
   "I build web apps with React and Node, add AI where it helps, and ship them online.",
   "My smart solar monitoring system was a finalist at L and T TECHgium.",
-  "Take a look around, and let's build something together."
+  "Thank you for visiting! Take a look around, and let's build something great together."
 ];
 
 const SKILLS = {
@@ -48,18 +48,31 @@ function pickVoice() {
   if (!synth) return null;
   const vs = synth.getVoices();
   if (!vs.length) return null;
-  const femaleHint = /(female|zira|samantha|heera|neerja|veena|aria|jenny|susan|hazel|karen|moira|tessa|fiona|victoria|google uk english female|google us english)/i;
-  const maleHint = /(male|david|mark|ravi|rishi|george|james|daniel|alex)\b/i;
+
+  // Strictly English voices only
+  const englishVoices = vs.filter((v) => /^en([-_]|$)/i.test(v.lang));
+  if (!englishVoices.length) return null;
+
+  const topFemaleHint = /\b(neerja|ananya|kavya|aria|jenny|emma|ava|sonia|libby|natasha|clara|michelle|samantha)\b/i;
+  const femaleHint = /(female|heera|veena|zira|susan|hazel|karen|moira|tessa|fiona|victoria|serena|kate|catherine|allison|stephanie|joanna|salli|ivy|kendra|kimberly|google uk english female|google us english)/i;
+  const maleHint = /\b(male|man|boy|david|mark|ravi|rishi|prabhat|george|james|daniel|alex|liam|ryan|guy|christopher|eric|steffan|roger|william|sam|thomas|andrew|brian|connor|conrad|oliver|arthur|aaron|fred|ralph|albert|bruce|junior|benjamin|lucas|matthew|noah|henry|sebastian|wayne|mitchell|edward|martin|nicholas|peter|robert|stephen|paul|kevin|jason|richard|john|michael|charles|joseph|anthony|lee)\b/i;
+
+  const isMale = (v) => maleHint.test(v.name) && !/female/i.test(v.name);
+  const candidates = englishVoices.filter((v) => !isMale(v));
+  const pool = candidates.length ? candidates : englishVoices;
+
   const score = (v) => {
     let s = 0;
-    if (/en[-_]IN/i.test(v.lang)) s += 4;
-    else if (/^en/i.test(v.lang)) s += 2;
-    if (femaleHint.test(v.name) && !/\bmale\b/i.test(v.name)) s += 5;
-    if (maleHint.test(v.name) && !femaleHint.test(v.name)) s -= 6;
-    if (/natural|online/i.test(v.name)) s += 1;
+    if (topFemaleHint.test(v.name)) s += 12;
+    else if (femaleHint.test(v.name)) s += 8;
+    if (/natural|expressive|neural|online|enhanced|premium/i.test(v.name)) s += 5;
+    if (/en[-_]IN/i.test(v.lang)) s += 3;
+    else if (/en[-_](GB|US)/i.test(v.lang)) s += 2;
+    else s += 1;
     return s;
   };
-  return vs.slice().sort((a, b) => score(b) - score(a))[0];
+
+  return pool.slice().sort((a, b) => score(b) - score(a))[0];
 }
 
 function getInitialTheme() {
@@ -157,17 +170,23 @@ export default function App() {
       return;
     }
     setCaption(SPEECH[i]);
+    const voice = voiceRef.current || pickVoice();
+    if (voice) voiceRef.current = voice;
     const u = new SpeechSynthesisUtterance(SPEECH[i]);
-    if (voiceRef.current) {
-      u.voice = voiceRef.current;
-      u.lang = voiceRef.current.lang;
+    if (voice) {
+      u.voice = voice;
+      u.lang = voice.lang;
+    } else {
+      u.lang = 'en-IN';
     }
-    u.rate = 0.98;
-    u.pitch = 1.15;
+    const isNatural = voice && /natural|expressive|neural|online|enhanced|premium|google|samantha/i.test(voice.name);
+    u.volume = 1; // loud & clear
+    u.rate = isNatural ? 0.96 : 0.95; // clear, articulate professional pace
+    u.pitch = isNatural ? 1.06 : 1.12; // sweet, warm female tone
     u.onstart = () => setTalking(true);
     u.onend = () => {
       setTalking(false);
-      speakLine(i + 1, my);
+      timeoutRef.current = setTimeout(() => speakLine(i + 1, my), 180);
     };
     u.onerror = () => {
       setTalking(false);
@@ -203,9 +222,14 @@ export default function App() {
       return;
     }
     synth.cancel();
-    voiceRef.current = pickVoice();
-    setVoiceNote(voiceRef.current ? `Voice: ${voiceRef.current.name}` : '');
-    speakLine(0, my);
+    const startSpeech = () => {
+      if (my !== tokenRef.current) return;
+      voiceRef.current = pickVoice();
+      setVoiceNote(voiceRef.current ? `Voice: ${voiceRef.current.name} (${voiceRef.current.lang})` : 'Voice: English (default)');
+      speakLine(0, my);
+    };
+    // Brief delay after cancel() so the first word isn't clipped in Chrome/Edge
+    timeoutRef.current = setTimeout(startSpeech, 80);
   }
 
   function replayIntro() {
